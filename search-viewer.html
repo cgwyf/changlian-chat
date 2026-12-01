@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>查找聊天内容</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f7f9fc; font-family: "Microsoft YaHei", "Segoe UI", sans-serif; color: #1b2a4a; }
+  #wrap { position: absolute; inset: 0; display: flex; flex-direction: column; }
+  .search-box { display: flex; align-items: center; gap: 8px; margin: 12px 14px 8px; padding: 0 12px; height: 38px; background: #eef3f9; border: 1px solid #e3e9f1; border-radius: 8px; }
+  .search-ico { font-size: 15px; color: #8896a8; }
+  .search-box input { flex: 1; border: none; background: none; outline: none; font-size: 14px; color: #1b2a4a; font-family: inherit; }
+  .search-tabs { display: flex; gap: 20px; padding: 4px 16px 10px; border-bottom: 1px solid #e8edf4; flex-wrap: wrap; }
+  .search-tab { border: none; background: none; color: #7a869a; font-size: 13px; padding: 4px 0; cursor: pointer; font-family: inherit; }
+  .search-tab.active { color: #2e86de; font-weight: 700; }
+  .search-results { flex: 1; overflow-y: auto; padding: 4px 16px 16px; }
+  .search-row { display: flex; align-items: flex-start; gap: 10px; padding: 11px 6px; border-bottom: 1px solid #eef1f5; border-radius: 6px; }
+  .search-row:hover { background: #f0f6fd; }
+  .search-row .avatar { width: 34px; height: 34px; font-size: 12px; flex-shrink: 0; color: #fff; display: flex; align-items: center; justify-content: center; border-radius: 6px; }
+  .search-row-body { flex: 1; min-width: 0; }
+  .search-row-meta { font-size: 13px; color: #2e86de; margin-bottom: 4px; font-weight: 600; }
+  .search-row-meta .at { color: #e67e22; font-weight: 400; }
+  .search-row-text { font-size: 13px; color: #3a4557; line-height: 1.5; word-break: break-word; }
+  .search-row-text mark { background: #fff2a8; color: inherit; border-radius: 2px; }
+  .search-row-ops { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+  .op-btn { border: 1px solid #cfe0f2; background: #fff; color: #2e6fae; border-radius: 6px; padding: 3px 10px; font-size: 12px; cursor: pointer; font-family: inherit; }
+  .op-btn:hover { background: #eaf4ff; border-color: #9cc4ea; }
+  .op-btn.warn { color: #b9772a; border-color: #f0dcbf; }
+  .search-row-time { font-size: 12px; color: #a0abbb; flex-shrink: 0; margin-top: 2px; }
+  .search-empty { text-align: center; color: #9aa6b5; padding: 32px; font-size: 13px; }
+  #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: rgba(30,45,70,.92); color: #fff; font-size: 13px; padding: 8px 16px; border-radius: 8px; z-index: 30; white-space: nowrap; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+  <div id="wrap">
+    <div class="search-box"><span class="search-ico">🔍</span><input id="q" type="text" placeholder="搜索聊天内容、文件名" autocomplete="off" /></div>
+    <div class="search-tabs">
+      <button class="search-tab active" data-f="all">全部</button>
+      <button class="search-tab" data-f="file">文件</button>
+      <button class="search-tab" data-f="image">图片与视频</button>
+      <button class="search-tab" data-f="date">日期</button>
+    </div>
+    <div id="results" class="search-results"></div>
+  </div>
+  <div id="toast" class="hidden"></div>
+<script>
+(function () {
+  var api = window.api || {};
+  function $(id) { return document.getElementById(id); }
+  var payload = {};
+  var messages = [];
+  var dlDone = {};       // dlKey -> 本机保存路径
+  var genderMap = {};    // 姓名 -> male/female
+  var BASE = '';
+  var meName = '';
+  var filter = 'all';
+  var toastTimer = null;
+
+  var AVATAR_COLORS = ['#2e86de', '#16a085', '#8e44ad', '#d35400', '#2980b9', '#27ae60', '#c0392b', '#7f8c8d', '#e67e22', '#1abc9c', '#5d6d7e', '#a04060'];
+  function nameColor(name) {
+    var s = String(name || '?');
+    var g = genderMap[s];
+    if (g === 'male') return '#2e86de';
+    if (g === 'female') return '#e8821c';
+    var h = 0;
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return AVATAR_COLORS[h % AVATAR_COLORS.length];
+  }
+  function toast(t) {
+    var el = $('toast'); el.textContent = t; el.classList.remove('hidden');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.add('hidden'); }, 1800);
+  }
+  function esc(str) { return String(str == null ? '' : str).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmtTime(ts) {
+    if (!ts) return '';
+    var d = new Date(ts); if (isNaN(d.getTime())) return '';
+    var p = function (n) { return n < 10 ? '0' + n : String(n); };
+    return d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function dlKey(u) {
+    try {
+      var base = BASE || 'http://127.0.0.1:4000';
+      return decodeURIComponent(new URL(u, base).pathname);
+    } catch (e) { try { return decodeURIComponent(String(u).split('?')[0]); } catch (e2) { return String(u); } }
+  }
+  function isImage(m) { return !!(m.file && m.file.mime && m.file.mime.indexOf('image/') === 0) || /\.(png|jpe?g|gif|bmp|webp)$/i.test((m.file && m.file.name) || ''); }
+  function isVideo(m) { return !!(m.file && m.file.mime && m.file.mime.indexOf('video/') === 0) || /\.(mp4|webm|mov|avi|mkv)$/i.test((m.file && m.file.name) || ''); }
+  function isMedia(m) { return isImage(m) || isVideo(m); }
+  function matchFilter(m) {
+    if (filter === 'all') return true;
+    if (filter === 'file') return !!(m.file || m.fileId);
+    if (filter === 'image') return isMedia(m);
+    if (filter === 'date') return true;
+    return true;
+  }
+  function highlight(text, q) {
+    var out = esc(text);
+    if (q) {
+      var eq = esc(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      try { out = out.replace(new RegExp(eq, 'gi'), function (m0) { return '<mark>' + m0 + '</mark>'; }); } catch (e) {}
+    }
+    return out;
+  }
+  function contentOf(m) {
+    if (m.file) return (m.file.isFolder ? '[文件夹] ' + (m.file.folderName || m.file.name || '') : '[文件] ' + (m.file.name || ''));
+    return m.text || '';
+  }
+  // 收集当前筛选结果中的媒体，供点开时左右切换
+  function mediaList(cur) {
+    var out = [];
+    messages.forEach(function (m) {
+      var f = m.file;
+      if (!f || !f.url || f.expired) return;
+      if (!isMedia(m)) return;
+      out.push({ url: /^https?:\/\//i.test(f.url) ? f.url : (BASE + f.url), name: f.name || '媒体文件', mime: f.mime || '' });
+    });
+    return out;
+  }
+  function openMedia(m) {
+    if (!api.openMediaWindow) { toast('当前版本不支持直接打开'); return; }
+    var list = mediaList(m);
+    var f = m.file;
+    var full = /^https?:\/\//i.test(f.url) ? f.url : (BASE + f.url);
+    var idx = 0;
+    for (var i = 0; i < list.length; i++) { if (list[i].url === full) { idx = i; break; } }
+    api.openMediaWindow(list, idx);
+  }
+  function locFile(m) {
+    var f = m.file; if (!f) return;
+    // 文件夹（保留目录结构的那种，服务端没有一个总 url）：跳回主窗口定位到那条消息
+    if (f.isFolder && !f.url) {
+      if (api.searchJump && m.id) { api.searchJump(m.id); toast('已定位到主窗口的文件夹消息'); }
+      else toast('请在主窗口打开该文件夹');
+      return;
+    }
+    var savePath = dlDone[dlKey(f.url || '')] || '';
+    if (api.showInFolder && savePath) { api.showInFolder(savePath); return; }
+    // 没记下本机路径：按文件名拼默认下载目录由主进程 open-file 兜底查找，这里先用文件名定位
+    if (api.showInFolder) {
+      api.getDownloadDir().then(function (dir) {
+        api.showInFolder((dir || '') ? (dir.replace(/[\\/]+$/, '') + '\\' + f.name) : (f.name || ''));
+      }).catch(function () { toast('该文件尚未下载到本机'); });
+    } else toast('该文件尚未下载到本机');
+  }
+  function openFileLocal(m) {
+    var f = m.file; if (!f) return;
+    var savePath = dlDone[dlKey(f.url || '')] || '';
+    if (api.openFile) {
+      Promise.resolve(api.openFile(savePath || '', f.name)).then(function (err) {
+        if (err) toast('打开失败：' + err);
+      }).catch(function () { toast('打开失败'); });
+    } else toast('当前版本不支持');
+  }
+  function render() {
+    var q = $('q').value.trim();
+    var list = messages.filter(function (m) { return !m.recalled && matchFilter(m); });
+    if (q && filter !== 'date') list = list.filter(function (m) { return ((m.text || '') + ' ' + ((m.file && m.file.name) || '')).toLowerCase().indexOf(q.toLowerCase()) >= 0; });
+    if (q && filter === 'date') list = list.filter(function (m) { return fmtTime(m.ts).indexOf(q) >= 0; });
+    if (!list.length) { $('results').innerHTML = '<div class="search-empty">没有找到匹配的聊天内容</div>'; return; }
+    $('results').innerHTML = list.map(function (m, i) {
+      var from = m.from || m.fromUser || '我';
+      var atMention = m.text && m.text.indexOf('@' + meName) >= 0;
+      var content = contentOf(m);
+      var ops = '';
+      if (m.file && !m.file.isFolder && isMedia(m)) {
+        ops = '<span class="search-row-ops"><button class="op-btn" data-act="media" data-i="' + i + '">打开</button><button class="op-btn warn" data-act="loc" data-i="' + i + '">打开存储位置</button></span>';
+      } else if (m.file || m.fileId) {
+        ops = '<span class="search-row-ops"><button class="op-btn" data-act="open" data-i="' + i + '">打开文件</button><button class="op-btn warn" data-act="loc" data-i="' + i + '">打开存储位置</button></span>';
+      }
+      return '<div class="search-row" data-id="' + esc(m.id || '') + '">' +
+        '<span class="avatar" style="background:' + esc(nameColor(from)) + '">' + esc(from.slice(0, 1)) + '</span>' +
+        '<div class="search-row-body"><div class="search-row-meta">' + esc(from) + (atMention ? ' <span class="at">@' + esc(meName) + '</span>' : '') + '</div>' +
+        '<div class="search-row-text">' + highlight(content, q) + '</div>' + ops + '</div>' +
+        '<div class="search-row-time">' + esc(fmtTime(m.ts)) + '</div></div>';
+    }).join('');
+    // 结果行点击：不是按钮则跳回主窗口定位消息
+    Array.prototype.forEach.call($('results').querySelectorAll('.search-row'), function (row) {
+      row.addEventListener('click', function (e) {
+        if (e.target && e.target.classList && e.target.classList.contains('op-btn')) {
+          var act = e.target.getAttribute('data-act');
+          var idx = Number(e.target.getAttribute('data-i'));
+          var mm = list[idx];
+          if (act === 'media') openMedia(mm);
+          else if (act === 'loc') locFile(mm);
+          else if (act === 'open') openFileLocal(mm);
+          return;
+        }
+        var id = row.getAttribute('data-id');
+        if (api.searchJump && id) api.searchJump(id);
+      });
+    });
+  }
+
+  // 初始化：从主进程取数据
+  Promise.resolve(api.getSearchData ? api.getSearchData() : {}).then(function (d) {
+    payload = d || {};
+    messages = payload.messages || [];
+    dlDone = payload.dlDone || {};
+    genderMap = payload.gender || {};
+    BASE = payload.base || '';
+    meName = payload.meName || '';
+    document.title = (payload.title || '查找聊天内容');
+    render();
+  }).catch(function () { $('results').innerHTML = '<div class="search-empty">数据加载失败，请重新打开</div>'; });
+
+  $('q').addEventListener('input', render);
+  Array.prototype.forEach.call(document.querySelectorAll('.search-tab'), function (b) {
+    b.addEventListener('click', function () {
+      Array.prototype.forEach.call(document.querySelectorAll('.search-tab'), function (x) { x.classList.remove('active'); });
+      b.classList.add('active');
+      filter = b.getAttribute('data-f');
+      render();
+    });
+  });
+  $('q').focus();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>空间管理</title>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --c-chk: 24px; --c-type: 70px; --c-size: 90px; --c-time: 130px; --c-ops: 152px; --c-name: 0px;
+    --name-flex: 1 1 auto;
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f7f9fc; font-family: "Microsoft YaHei", "Segoe UI", sans-serif; color: #1b2a4a; }
+  #bar { height: 44px; background: #f7f7f7; border-bottom: 1px solid #dcdcdc; display: flex; align-items: center; padding: 0 10px; gap: 4px; user-select: none; }
+  #bar .tb { height: 30px; border: 1px solid #d7dde6; background: #fff; border-radius: 6px; cursor: pointer; color: #3b4a63; font-size: 12px; padding: 0 10px; }
+  #bar .tb:hover { background: #eef4fb; border-color: #b9cbe0; }
+  #bar .title { flex: 1; text-align: center; font-size: 13px; font-weight: 700; }
+  #wrap { position: absolute; top: 44px; left: 0; right: 0; bottom: 44px; overflow: hidden; display: flex; flex-direction: column; padding: 12px 14px 0; }
+  .space-summary { font-size: 13px; color: #35506f; background: #fff; border: 1px solid #e6edf6; border-radius: 8px; padding: 10px 14px; line-height: 1.8; margin-bottom: 8px; flex-shrink: 0; }
+  .space-summary b { color: #2e86de; }
+  .toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-shrink: 0; }
+  .toolbar #filter { flex: 1; height: 30px; border: 1px solid #d7dde6; border-radius: 6px; padding: 0 9px; font-size: 12px; font-family: inherit; min-width: 0; }
+  .toolbar .cnt { font-size: 12px; color: #8a96a6; white-space: nowrap; }
+  .list-wrap { flex: 1; min-height: 0; border: 1px solid #e6edf6; border-radius: 8px; background: #fff; overflow-x: hidden; overflow-y: auto; display: flex; flex-direction: column; }
+  .space-head, .space-item { display: flex; align-items: center; gap: 8px; padding: 0 12px; }
+  .space-head { position: sticky; top: 0; z-index: 2; background: #f4f7fb; border-bottom: 1px solid #e6edf6; height: 36px; flex-shrink: 0; user-select: none; }
+  .space-head .sortable { cursor: pointer; font-size: 12px; font-weight: 700; color: #35506f; white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; position: relative; }
+  .space-head .sortable:hover { color: #2e86de; }
+  .space-head .sortable .arrow { color: #c3ccd8; font-size: 11px; min-width: 11px; text-align: center; }
+  .space-head .sortable.active .arrow { color: #2e86de; }
+  .space-head .fsel { border: 1px solid #d7dde6; background: #fff; color: #7a869a; border-radius: 4px; font-size: 11px; line-height: 1; padding: 2px 4px; cursor: pointer; }
+  .space-head .fsel:hover { border-color: #b9cbe0; color: #2e86de; }
+  .space-head .fsel.on { border-color: #2e86de; color: #2e86de; background: #eef5fd; }
+  .space-item { min-height: 34px; border-bottom: 1px solid #f2f5f9; font-size: 13px; flex-shrink: 0; }
+  .space-item:last-child { border-bottom: none; }
+  .space-item:hover { background: #f8fafd; }
+  .space-item.sel { background: #eef5fd; }
+  /* 表头与数据行共用同一套列宽变量；全部左对齐 */
+  .col-chk { width: var(--c-chk); flex: 0 0 var(--c-chk); position: relative; }
+  .col-chk input { cursor: pointer; width: 14px; height: 14px; }
+  .col-name { flex: var(--name-flex); min-width: 80px; color: #1b2a4a; overflow: visible; position: relative; }
+  .col-name-inner { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .space-head .col-name { color: #35506f; font-weight: 700; }
+  .col-type { width: var(--c-type); flex: 0 0 var(--c-type); font-size: 12px; color: #7a869a; position: relative; }
+  .col-size { width: var(--c-size); flex: 0 0 var(--c-size); text-align: left; position: relative; }
+  .space-item .col-size { color: #7a869a; font-size: 12px; }
+  .col-time { width: var(--c-time); flex: 0 0 var(--c-time); text-align: left; position: relative; }
+  .space-item .col-time { color: #a0abbb; font-size: 11px; }
+  .col-ops { width: var(--c-ops); flex: 0 0 var(--c-ops); display: flex; gap: 5px; justify-content: flex-start; }
+  .space-head .col-ops { font-size: 12px; font-weight: 700; color: #35506f; }
+  .space-item .sp-btn { border: 1px solid #d7dde6; background: #fff; color: #2e86de; border-radius: 5px; padding: 3px 8px; font-size: 11px; cursor: pointer; }
+  .space-item .sp-btn:hover { background: #eef4fb; border-color: #b9cbe0; }
+  .space-item .sp-del { color: #d9534f; }
+  .space-item .sp-del:hover { background: #fbe9e9; border-color: #e9b7b5; }
+  /* 列分隔符：竖线撑满整行高度 + 可拖拽把手（细线，悬停/拖动才加粗） */
+  .col-resizer { position: absolute; right: -5px; top: 0; bottom: 0; width: 11px; cursor: col-resize; z-index: 5; }
+  .col-resizer::after { content: ''; position: absolute; right: 5px; top: 0; bottom: 0; width: 1px; background: #ccd7e4; }
+  .col-resizer:hover::after, .col-resizer.dragging::after { background: #2e86de; width: 3px; right: 4px; }
+  .space-empty { text-align: center; color: #9aa6b5; padding: 28px; font-size: 13px; }
+  #footer { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; border-top: 1px solid #dcdcdc; background: #f7f7f7; display: flex; align-items: center; gap: 8px; padding: 0 14px; }
+  #footer .tb { height: 30px; border: 1px solid #d7dde6; background: #fff; border-radius: 6px; cursor: pointer; color: #3b4a63; font-size: 12px; padding: 0 10px; }
+  #footer .tb:hover { background: #eef4fb; border-color: #b9cbe0; }
+  #footer .tb.danger { color: #d9534f; }
+  #footer .tb.danger:hover { background: #fbe9e9; border-color: #e9b7b5; }
+  #footer .spacer { flex: 1; }
+  /* 筛选下拉 */
+  #fmenu { position: fixed; z-index: 15; background: #fff; border: 1px solid #d7dde6; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.16); padding: 5px; min-width: 108px; max-height: 260px; overflow-y: auto; }
+  #fmenu.hidden { display: none; }
+  #fmenu .opt { padding: 6px 10px; font-size: 12px; color: #3b4a63; border-radius: 5px; cursor: pointer; white-space: nowrap; }
+  #fmenu .opt:hover { background: #eef4fb; }
+  #fmenu .opt.on { color: #2e86de; font-weight: 700; background: #eef5fd; }
+  /* 应用内确认弹窗 */
+  #confirmMask { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; z-index: 20; }
+  #confirmMask.hidden, #toast.hidden { display: none; }
+  .confirm-card { background: #fff; width: 380px; max-width: 92vw; border-radius: 12px; padding: 18px 20px; box-shadow: 0 16px 48px rgba(0,0,0,.25); }
+  .confirm-head { font-size: 16px; font-weight: 700; margin-bottom: 12px; }
+  .confirm-msg { font-size: 13px; color: #5b6879; line-height: 1.7; white-space: pre-line; margin-bottom: 18px; }
+  .confirm-btns { display: flex; justify-content: flex-end; gap: 8px; }
+  .confirm-btns button { border: 1px solid #d7dde6; background: #fff; color: #5b6879; border-radius: 7px; padding: 6px 16px; font-size: 13px; cursor: pointer; }
+  .confirm-btns button:last-child { background: #d9534f; color: #fff; border-color: #d9534f; }
+  #toast { position: fixed; left: 50%; bottom: 56px; transform: translateX(-50%); background: rgba(30,45,70,.92); color: #fff; font-size: 13px; padding: 8px 16px; border-radius: 8px; z-index: 30; }
+</style>
+</head>
+<body>
+  <div id="bar">
+    <button class="tb" id="openDir">🗂️ 打开文件夹</button>
+    <button class="tb" id="refresh">🔄 刷新</button>
+    <span class="title">空间管理</span>
+  </div>
+  <div id="wrap">
+    <div class="space-summary" id="summary">统计中…</div>
+    <div class="toolbar">
+      <input id="filter" type="text" placeholder="按文件名筛选…" autocomplete="off" />
+      <span class="cnt" id="cnt"></span>
+    </div>
+    <div class="list-wrap">
+      <div class="space-head">
+        <span class="col-chk"><input type="checkbox" id="chkAll" title="全选" /></span>
+        <span class="col-name sortable active" data-sort="name"><span class="col-name-inner">文件名称</span> <span class="arrow" id="arrName"></span><button class="fsel" data-f="name" title="筛选文件名称">▾</button><span class="col-resizer" data-resize="name"></span></span>
+        <span class="col-type sortable" data-sort="type">类型 <span class="arrow" id="arrType"></span><button class="fsel" data-f="type" title="筛选文件类型">▾</button><span class="col-resizer" data-resize="type"></span></span>
+        <span class="col-size sortable" data-sort="size">大小 <span class="arrow" id="arrSize"></span><button class="fsel" data-f="size" title="筛选大小">▾</button><span class="col-resizer" data-resize="size"></span></span>
+        <span class="col-time sortable" data-sort="mtime">修改时间 <span class="arrow" id="arrTime"></span><button class="fsel" data-f="mtime" title="筛选修改时间">▾</button><span class="col-resizer" data-resize="time"></span></span>
+        <span class="col-ops">操作</span>
+      </div>
+      <div id="list"></div>
+    </div>
+  </div>
+  <div id="footer">
+    <button class="tb" id="selAll">全选</button>
+    <button class="tb" id="selNone">取消全选</button>
+    <button class="tb danger" id="delSel">清理选中</button>
+    <span class="spacer"></span>
+    <span class="cnt" id="selCnt">已选 0 项</span>
+  </div>
+  <div id="fmenu" class="hidden"></div>
+  <div id="confirmMask" class="hidden">
+    <div class="confirm-card">
+      <div class="confirm-head">请确认</div>
+      <div class="confirm-msg" id="confirmMsg"></div>
+      <div class="confirm-btns"><button id="confirmCancel">取消</button><button id="confirmOk">确定</button></div>
+    </div>
+  </div>
+  <div id="toast" class="hidden"></div>
+<script>
+(function () {
+  var api = window.api || {};
+  function $(id) { return document.getElementById(id); }
+  var allFiles = [];
+  var sortKey = 'mtime', sortDir = -1;   // 默认按修改时间倒序（最新在前）
+  var filterText = '';
+  var colFilters = { name: '', type: '', size: '', mtime: '' };
+  var selected = Object.create(null);
+
+  // ---- 列宽：表头与数据行共用变量；窗口缩放时按内容自动重排；拖分隔线时相邻列此消彼长 ----
+  var STORE_KEY = 'space_col_widths_v2';
+  var ORDER = ['chk','name','type','size','time','ops'];
+  var MIN_W = { chk: 20, name: 80, type: 50, size: 56, time: 90, ops: 140 };
+  var NEXT = { chk: 'name', name: 'type', type: 'size', size: 'time', time: 'ops' };
+  var colWidths = { chk: 26, name: 0, type: 70, size: 90, time: 130, ops: 152 };
+  try {
+    var sv = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+    if (sv) ORDER.forEach(function (k) { if (typeof sv[k] === 'number' && sv[k] > 0) colWidths[k] = sv[k]; });
+  } catch (e) {}
+  function getAvail() {
+    var head = document.querySelector('.space-head');
+    return head ? head.clientWidth - 24 - 40 : 0; // 左右 padding 12*2 + 5 个 gap*8
+  }
+  function applyWidths() {
+    var root = document.documentElement;
+    ORDER.forEach(function (k) { root.style.setProperty('--c-' + k, Math.round(colWidths[k]) + 'px'); });
+    root.style.setProperty('--name-flex', '0 0 ' + Math.round(colWidths.name) + 'px');
+  }
+  // 首次打开：名称列吃掉剩余宽度
+  function ensureWidths() {
+    var avail = getAvail();
+    if (colWidths.name <= 0 && avail > 0) {
+      var others = 0;
+      ORDER.forEach(function (k) { if (k !== 'name') others += colWidths[k]; });
+      colWidths.name = Math.max(MIN_W.name, avail - others);
+    }
+    applyWidths();
+  }
+  ensureWidths();
+  var persistTimer = null;
+  function persistWidths() {
+    if (persistTimer) clearTimeout(persistTimer);
+    persistTimer = setTimeout(function () {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(colWidths)); } catch (e2) {}
+    }, 200);
+  }
+  // 窗口缩放：按内容自动重排列宽——各列保持自身设定宽度，名称列吸收剩余空间；
+  // 空间不足时所有列再按比例压缩，保证始终排得下
+  function redistribute(avail) {
+    var fixedSum = 0;
+    ['chk','type','size','time','ops'].forEach(function (k) { fixedSum += colWidths[k]; });
+    var baseMin = 0;
+    ORDER.forEach(function (k) { baseMin += MIN_W[k]; });
+    if (avail >= baseMin) {
+      colWidths.name = Math.max(MIN_W.name, avail - fixedSum);
+    } else {
+      var extraSum = 0;
+      ORDER.forEach(function (k) { extraSum += Math.max(0, colWidths[k] - MIN_W[k]); });
+      var extra = Math.max(0, avail - baseMin);
+      ORDER.forEach(function (k) {
+        var over = Math.max(0, colWidths[k] - MIN_W[k]);
+        colWidths[k] = MIN_W[k] + (extraSum > 0 ? Math.round(extra * over / extraSum) : 0);
+      });
+    }
+    applyWidths();
+  }
+  var lastAvail = getAvail();
+  window.addEventListener('resize', function () {
+    var avail = getAvail();
+    if (avail <= 0 || Math.abs(avail - lastAvail) < 2) return;
+    redistribute(avail);
+    lastAvail = avail;
+    persistWidths();
+  });
+  // 拖分隔线：本列与右侧相邻列同步反向变化，总宽不变
+  var dragging = false;
+  document.querySelectorAll('.col-resizer').forEach(function (rz) {
+    rz.addEventListener('mousedown', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      var key = rz.getAttribute('data-resize'), next = NEXT[key];
+      if (!next) return;
+      dragging = true;
+      var startA = colWidths[key], startB = colWidths[next], startX = e.clientX;
+      rz.classList.add('dragging');
+      document.body.style.cursor = 'col-resize'; document.body.style.userSelect = 'none';
+      function mv(ev) {
+        var a = startA + (ev.clientX - startX);
+        var lo = MIN_W[key], hi = startA + startB - MIN_W[next];
+        if (a < lo) a = lo;
+        if (a > hi) a = hi;
+        colWidths[key] = Math.round(a);
+        colWidths[next] = Math.round(startA + startB - a);
+        applyWidths();
+      }
+      function up() {
+        document.removeEventListener('mousemove', mv);
+        document.removeEventListener('mouseup', up);
+        rz.classList.remove('dragging');
+        document.body.style.cursor = ''; document.body.style.userSelect = '';
+        persistWidths();
+        setTimeout(function () { dragging = false; }, 0);
+      }
+      document.addEventListener('mousemove', mv);
+      document.addEventListener('mouseup', up);
+    });
+  });
+
+  var TYPE_EXT = {
+    doc: ['doc','docx','pdf','txt','rtf','wps','xls','xlsx','ppt','pptx','csv'],
+    img: ['jpg','jpeg','png','gif','bmp','webp','svg','ico','tif','tiff','psd'],
+    video: ['mp4','avi','mkv','mov','wmv','flv','webm','m4v','rmvb','mpg'],
+    audio: ['mp3','wav','flac','aac','m4a','ogg','wma','ape'],
+    zip: ['zip','rar','7z','tar','gz','bz2','iso'],
+    exe: ['exe','msi','bat','cmd','ps1','dmg','apk'],
+    other: []
+  };
+  var TYPE_LABEL = { doc: '文档', img: '图片', video: '视频', audio: '音频', zip: '压缩包', exe: '程序', other: '其他' };
+  function extOf(name) {
+    var i = (name || '').lastIndexOf('.');
+    return i > 0 ? name.slice(i + 1).toLowerCase() : '';
+  }
+  function typeOf(name) {
+    var e = extOf(name);
+    for (var k in TYPE_EXT) { if (k !== 'other' && TYPE_EXT[k].indexOf(e) >= 0) return k; }
+    return 'other';
+  }
+  function baseName(name) {
+    var i = (name || '').lastIndexOf('.');
+    return i > 0 ? name.slice(0, i) : name;
+  }
+  function fmtSize(b) {
+    if (!b) return '0 B';
+    if (b < 1024) return b + ' B';
+    if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+    if (b < 1073741824) return (b / 1048576).toFixed(1) + ' MB';
+    return (b / 1073741824).toFixed(2) + ' GB';
+  }
+  function fmtTime(ms) {
+    try {
+      var d = new Date(ms), p = function (n) { return n < 10 ? '0' + n : n; };
+      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    } catch (e) { return ''; }
+  }
+  var toastTimer = null;
+  function toast(t) {
+    var el = $('toast'); el.textContent = t; el.classList.remove('hidden');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.add('hidden'); }, 1800);
+  }
+  var confirmCb = null;
+  function askConfirm(msg, cb) {
+    $('confirmMsg').textContent = msg; confirmCb = cb;
+    $('confirmMask').classList.remove('hidden');
+    setTimeout(function () { try { $('confirmOk').focus(); } catch (e) {} }, 0);
+  }
+  function closeConfirm(ok) {
+    $('confirmMask').classList.add('hidden');
+    var cb = confirmCb; confirmCb = null;
+    if (ok && typeof cb === 'function') cb();
+  }
+  $('confirmCancel').onclick = function () { closeConfirm(false); };
+  $('confirmOk').onclick = function () { closeConfirm(true); };
+  $('confirmMask').addEventListener('mousedown', function (e) { if (e.target === $('confirmMask')) closeConfirm(false); });
+  document.addEventListener('keydown', function (e) {
+    if ($('confirmMask').classList.contains('hidden')) return;
+    if (e.key === 'Escape') closeConfirm(false);
+    if (e.key === 'Enter') closeConfirm(true);
+  });
+
+  function sizeBand(b) {
+    if (b < 1048576) return 'lt1m';
+    if (b < 10485760) return '1to10m';
+    if (b < 104857600) return '10to100m';
+    return 'gt100m';
+  }
+  function timeBand(ms) {
+    var days = (Date.now() - (ms || 0)) / 86400000;
+    if (days < 1) return 'today';
+    if (days < 7) return '7d';
+    if (days < 30) return '30d';
+    return 'old';
+  }
+  function visibleFiles() {
+    var q = filterText.trim().toLowerCase();
+    var arr = allFiles.filter(function (f) {
+      var n = f.name || '';
+      if (q && n.toLowerCase().indexOf(q) < 0) return false;
+      var cf = colFilters;
+      if (cf.name && n.toLowerCase().indexOf(cf.name) < 0) return false;
+      if (cf.type && typeOf(n) !== cf.type) return false;
+      if (cf.size && sizeBand(f.size || 0) !== cf.size) return false;
+      if (cf.mtime && timeBand(f.mtime) !== cf.mtime) return false;
+      return true;
+    });
+    arr.sort(function (a, b) {
+      var x, y;
+      if (sortKey === 'name') { x = baseName(a.name).toLowerCase(); y = baseName(b.name).toLowerCase(); return x < y ? -sortDir : (x > y ? sortDir : 0); }
+      if (sortKey === 'type') { x = typeOf(a.name); y = typeOf(b.name); return x < y ? -sortDir : (x > y ? sortDir : 0); }
+      if (sortKey === 'size') { x = a.size || 0; y = b.size || 0; }
+      else { x = a.mtime || 0; y = b.mtime || 0; }
+      return (x - y) * sortDir;
+    });
+    return arr;
+  }
+  function updateArrows() {
+    [['name','arrName'],['type','arrType'],['size','arrSize'],['mtime','arrTime']].forEach(function (p) {
+      var el = $(p[1]), head = el.parentNode;
+      el.textContent = sortKey === p[0] ? (sortDir === 1 ? '▲' : '▼') : '↕';
+      head.classList.toggle('active', sortKey === p[0]);
+    });
+  }
+  function updateSelCount() {
+    var n = 0; for (var k in selected) if (selected[k]) n++;
+    $('selCnt').textContent = '已选 ' + n + ' 项';
+    var vis = visibleFiles(), all = vis.length > 0;
+    for (var i = 0; i < vis.length; i++) if (!selected[vis[i].name]) { all = false; break; }
+    $('chkAll').checked = all;
+  }
+  function render() {
+    var list = $('list');
+    var vis = visibleFiles();
+    $('cnt').textContent = '显示 ' + vis.length + ' / ' + allFiles.length + ' 个文件';
+    updateArrows();
+    list.innerHTML = '';
+    if (!vis.length) {
+      list.innerHTML = '<div class="space-empty">' + (allFiles.length ? '没有符合筛选条件的文件' : (window.__spaceExists ? '该文件夹暂无文件' : '文件夹尚不存在，收到文件后会自动创建')) + '</div>';
+      updateSelCount();
+      return;
+    }
+    vis.forEach(function (f) {
+      var row = document.createElement('div'); row.className = 'space-item' + (selected[f.name] ? ' sel' : '');
+      var chk = document.createElement('span'); chk.className = 'col-chk';
+      var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!selected[f.name];
+      cb.onchange = function () { selected[f.name] = cb.checked; row.classList.toggle('sel', cb.checked); updateSelCount(); };
+      chk.appendChild(cb);
+      var nm = document.createElement('span'); nm.className = 'col-name'; nm.title = f.name;
+      var nmin = document.createElement('span'); nmin.className = 'col-name-inner'; nmin.textContent = baseName(f.name);
+      nm.appendChild(nmin);
+      var ty = document.createElement('span'); ty.className = 'col-type'; ty.textContent = extOf(f.name) ? (TYPE_LABEL[typeOf(f.name)]) : '—'; ty.title = extOf(f.name) || '';
+      var sz = document.createElement('span'); sz.className = 'col-size'; sz.textContent = fmtSize(f.size);
+      var tm = document.createElement('span'); tm.className = 'col-time'; tm.textContent = fmtTime(f.mtime);
+      var ops = document.createElement('span'); ops.className = 'col-ops';
+      var full = f.path || '';
+      var ob = document.createElement('button'); ob.className = 'sp-btn'; ob.textContent = '打开';
+      ob.onclick = function () { if (api.openFile) Promise.resolve(api.openFile(full, f.name)).then(function (err) { if (err) toast('打开失败：' + err); }); };
+      var loc = document.createElement('button'); loc.className = 'sp-btn'; loc.textContent = '定位';
+      loc.onclick = function () { if (api.showInFolder) api.showInFolder(full); };
+      ops.appendChild(ob); ops.appendChild(loc);
+      ops.appendChild(makeDelBtn([f.name], '「' + baseName(f.name) + '」'));
+      row.appendChild(chk); row.appendChild(nm); row.appendChild(ty); row.appendChild(sz); row.appendChild(tm); row.appendChild(ops);
+      list.appendChild(row);
+    });
+    updateSelCount();
+  }
+  function makeDelBtn(names, label) {
+    var del = document.createElement('button'); del.className = 'sp-btn sp-del'; del.textContent = '清理';
+    del.title = '清理 ' + label;
+    del.onclick = function () {
+      if (!api.trashStorageFiles) { toast('当前客户端不支持清理，请升级到最新版'); return; }
+      askConfirm('确定清理' + label + '吗？\n\n文件会移入系统回收站（可恢复），不会永久删除。\n网络共享位置的文件不会被清理。', function () { doTrash(names); });
+    };
+    return del;
+  }
+  function doTrash(names) {
+    Promise.resolve(api.trashStorageFiles(names)).then(function (r) {
+      if (r && r.network) { toast('网络共享位置的文件不允许清理'); return; }
+      var n = (r && r.ok && r.ok.length) || 0;
+      if (n) {
+        r.ok.forEach(function (name) { delete selected[name]; });
+        toast('已移入回收站：' + n + ' 个文件');
+        load();
+      } else toast('清理失败，文件可能已不存在');
+    }).catch(function () { toast('清理失败，请重试'); });
+  }
+  function load() {
+    var sum = $('summary');
+    if (!api.getStorageInfo) { sum.textContent = '当前版本不支持，请升级客户端'; return; }
+    sum.textContent = '统计中…';
+    Promise.resolve(api.getStorageInfo()).then(function (d) {
+      if (!d) { sum.textContent = '读取失败'; return; }
+      window.__spaceExists = !!d.exists;
+      allFiles = (d.files || []).slice();
+      sum.innerHTML = '已接收文件 <b>' + (d.count || 0) + '</b> 个，共占用 <b>' + fmtSize(d.size) + '</b>' +
+        (d.diskTotal ? '　｜　磁盘可用 <b>' + fmtSize(d.diskFree) + '</b> / ' + fmtSize(d.diskTotal) : '') +
+        '　<span style="font-size:11px;color:#8a96a6;">' + (d.dir || '') + '</span>';
+      render();
+    });
+  }
+  function visibleNames() { return visibleFiles().map(function (f) { return f.name; }); }
+
+  // ---- 列筛选下拉 ----
+  var FILTER_OPTS = {
+    name: [['', '全部'], ['doc', '文档名'], ['img', '图片'], ['video', '视频']],
+    type: [['', '全部'], ['doc', '文档'], ['img', '图片'], ['video', '视频'], ['audio', '音频'], ['zip', '压缩包'], ['exe', '程序'], ['other', '其他']],
+    size: [['', '全部'], ['lt1m', '< 1 MB'], ['1to10m', '1–10 MB'], ['10to100m', '10–100 MB'], ['gt100m', '> 100 MB']],
+    mtime: [['', '全部'], ['today', '今天'], ['7d', '近 7 天'], ['30d', '近 30 天'], ['old', '更早']]
+  };
+  var fmenuKey = '';
+  function openFMenu(btn, key) {
+    var menu = $('fmenu');
+    if (fmenuKey === key && !menu.classList.contains('hidden')) { menu.classList.add('hidden'); return; }
+    fmenuKey = key;
+    menu.innerHTML = '';
+    (FILTER_OPTS[key] || []).forEach(function (o) {
+      var d = document.createElement('div'); d.className = 'opt' + (colFilters[key] === o[0] ? ' on' : ''); d.textContent = o[1];
+      d.onclick = function () {
+        if (key === 'name') {
+          filterText = o[0]; $('filter').value = o[0]; colFilters.name = '';
+        } else colFilters[key] = o[0];
+        menu.classList.add('hidden');
+        document.querySelectorAll('.fsel').forEach(function (b) { b.classList.toggle('on', !!colFilters[b.getAttribute('data-f')]); });
+        render();
+      };
+      menu.appendChild(d);
+    });
+    var r = btn.getBoundingClientRect();
+    menu.style.left = Math.max(4, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8)) + 'px';
+    menu.style.top = (r.bottom + 4) + 'px';
+    menu.classList.remove('hidden');
+  }
+  document.querySelectorAll('.fsel').forEach(function (b) {
+    b.onclick = function (e) { e.stopPropagation(); openFMenu(b, b.getAttribute('data-f')); };
+  });
+  document.addEventListener('click', function (e) {
+    if (!$('fmenu').classList.contains('hidden') && !$('fmenu').contains(e.target)) $('fmenu').classList.add('hidden');
+  });
+
+  $('filter').addEventListener('input', function () { filterText = $('filter').value; colFilters.name = ''; render(); });
+  document.querySelectorAll('.sortable').forEach(function (el) {
+    el.onclick = function (e) {
+      if (dragging || e.target.classList.contains('fsel') || e.target.classList.contains('col-resizer')) return;
+      var k = el.getAttribute('data-sort');
+      if (sortKey === k) sortDir = -sortDir;
+      else { sortKey = k; sortDir = (k === 'name' || k === 'type') ? 1 : -1; }
+      render();
+    };
+  });
+  $('chkAll').onchange = function () {
+    var names = visibleNames();
+    names.forEach(function (n) { selected[n] = $('chkAll').checked; });
+    render();
+  };
+  $('selAll').onclick = function () { visibleNames().forEach(function (n) { selected[n] = true; }); render(); };
+  $('selNone').onclick = function () { visibleNames().forEach(function (n) { delete selected[n]; }); render(); };
+  $('delSel').onclick = function () {
+    var names = []; for (var k in selected) if (selected[k]) names.push(k);
+    if (!names.length) { toast('请先勾选要清理的文件'); return; }
+    if (!api.trashStorageFiles) { toast('当前客户端不支持清理，请升级到最新版'); return; }
+    askConfirm('确定清理选中的 ' + names.length + ' 个文件吗？\n\n文件会移入系统回收站（可恢复），不会永久删除。\n网络共享位置的文件不会被清理。', function () { doTrash(names); });
+  };
+  $('refresh').onclick = load;
+  $('openDir').onclick = function () {
+    if (!api.openDownloadDir) return;
+    Promise.resolve(api.openDownloadDir()).then(function (err) { if (err) toast('打开失败：' + err); });
+  };
+  load();
+})();
+</script>
+</body>
+</html>

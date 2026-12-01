@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>畅联 · 管理后台</title>
+  <link rel="icon" href="favicon.ico?v=1.9.34" />
+  <link rel="stylesheet" href="style.css?v=1.9.34" />
+  <style>
+    /* 管理后台内容多，允许整个页面滚动（主聊天界面的 overflow:hidden 在这里要覆盖掉） */
+    html, body { height: auto; min-height: 100%; overflow: auto; }
+    .admin-body { max-width: 880px; margin: 0 auto; padding: 24px; }
+    .admin-head { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+    .admin-head h1 { font-size: 20px; color: #1b2a4a; }
+    .admin-head .sp { margin-left: auto; }
+    .card { background: #fff; border: 1px solid #e3e8ef; border-radius: 10px; padding: 18px; margin-bottom: 18px; }
+    .card h2 { font-size: 15px; margin-bottom: 12px; color: #1b2a4a; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .row input, .row select { padding: 9px 12px; border: 1px solid #d6dde6; border-radius: 8px; font-size: 14px; }
+    .row input { min-width: 150px; }
+    .btn { padding: 9px 16px; border: none; border-radius: 8px; background: #2e86de; color: #fff; cursor: pointer; font-size: 14px; }
+    .btn:hover { background: #2574c0; }
+    .btn.sm { padding: 5px 10px; font-size: 13px; }
+    .btn.sm + .btn.sm { margin-left: 6px; }
+    .btn:disabled { opacity: .4; cursor: not-allowed; }
+    .btn:disabled:hover { background: #2e86de; }
+    .btn.danger:disabled:hover { background: #e74c3c; }
+    .btn.warn { background: #e67e22; }
+    .btn.danger { background: #e74c3c; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #eef1f5; }
+    th { color: #7a869a; font-weight: 600; }
+    .tag { font-size: 12px; padding: 2px 8px; border-radius: 10px; background: #eaf2fc; color: #2e86de; }
+    .tag.off { background: #f0f0f0; color: #999; }
+    .err { color: #e74c3c; font-size: 13px; margin-top: 8px; min-height: 16px; }
+    .sel { padding: 6px 8px; border: 1px solid #d6dde6; border-radius: 6px; font-size: 13px; }
+    .store-sum { font-size: 14px; color: #33445e; line-height: 1.9; }
+    .store-note { font-size: 12px; color: #7a869a; line-height: 1.7; margin: 10px 0 2px; }
+    .store-h3 { font-size: 13px; color: #1b2a4a; margin: 16px 0 6px; }
+    .row label { font-size: 13px; color: #44536b; display: inline-flex; align-items: center; gap: 6px; }
+    .row input[type=number] { min-width: 0; width: 76px; }
+    .row input[type=checkbox] { min-width: 0; width: auto; }
+    .mono { font-family: Consolas, "Courier New", monospace; font-size: 12px; color: #667; }
+    .wl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 10px 0; max-height: 320px; overflow: auto; }
+    .wl-grid label { display: flex; align-items: center; gap: 7px; padding: 8px 10px; border: 1px solid #e3e8ef; border-radius: 8px; font-size: 13px; color: #33445e; cursor: pointer; }
+    .wl-grid label:hover { background: #f6f9fd; border-color: #bcd6f5; }
+    .wl-grid input[type=checkbox] { width: auto; min-width: 0; }
+    .wl-grid .wl-admin { color: #2e86de; font-size: 11px; }
+    .wl-tools { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+  </style>
+</head>
+<body>
+  <div class="admin-body">
+    <div class="admin-head">
+      <h1>员工账号管理</h1>
+      <span class="sp"></span>
+      <button id="backBtn" class="btn sm">返回沟通</button>
+    </div>
+
+    <div class="card">
+      <h2>公司名称</h2>
+      <div class="row">
+        <input id="aCompany" placeholder="公司名称" />
+        <button id="aCompanySave" class="btn">保存</button>
+      </div>
+      <div id="cErr" class="err"></div>
+    </div>
+
+    <div class="card">
+      <h2>新增员工账号</h2>
+      <div class="row">
+        <input id="aUser" placeholder="账号(英文/数字)" />
+        <input id="aPass" placeholder="初始密码(留空=123456)" />
+        <input id="aName" placeholder="显示名(如 张工)" />
+        <select id="aRole"><option value="user">普通员工</option><option value="admin">管理员</option></select>
+        <select id="aGender"><option value="">性别：未设置</option><option value="male">男</option><option value="female">女</option></select>
+        <select id="aDeptSel"><option value="">部门：未分组</option></select>
+        <button id="aAdd" class="btn">添加</button>
+      </div>
+      <div id="aErr" class="err"></div>
+    </div>
+
+    <div class="card">
+      <h2>已有账号</h2>
+      <table>
+        <thead><tr><th>账号</th><th>显示名</th><th>性别</th><th>角色</th><th>部门</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody id="userRows"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>部门管理</h2>
+      <div class="row">
+        <input id="aDept" placeholder="新部门名称" />
+        <button id="aDeptAdd" class="btn">添加部门</button>
+      </div>
+      <div id="dErr" class="err"></div>
+      <table style="margin-top:12px;">
+        <thead><tr><th>部门</th><th>操作</th></tr></thead>
+        <tbody id="deptRows"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>文件存储与自动清理</h2>
+      <div id="storeSummary" class="store-sum">读取中…</div>
+      <div class="row" style="margin-top:10px;">
+        <label>文件保留 <input id="cfgRetention" type="number" min="1" max="3650" /> 天</label>
+        <label>回收站再留 <input id="cfgTrash" type="number" min="0" max="365" /> 天</label>
+        <label><input id="cfgAuto" type="checkbox" /> 每天自动清理</label>
+        <button id="cfgSave" class="btn">保存设置</button>
+        <button id="cleanNow" class="btn warn">立即清理</button>
+        <button id="openStoreDir" class="btn" title="在系统文件管理器中打开服务端文件存储目录">打开文件位置</button>
+      </div>
+      <div id="sErr" class="err"></div>
+      <div class="store-note">超过保留期的文件先移入回收站（聊天记录里显示「文件已过期」，不再提供下载），回收站再到期才彻底删除。回收站里的文件随时可一键恢复。系统每天自动清理一次，也可点「立即清理」。</div>
+      <div class="store-h3">回收站（最近 20 个）</div>
+      <table><thead><tr><th>文件名</th><th>大小</th><th>移入时间</th><th>操作</th></tr></thead><tbody id="trashRows"></tbody></table>
+      <div class="store-h3">最近清理记录</div>
+      <table><thead><tr><th>时间</th><th>动作</th><th>文件</th><th>说明</th></tr></thead><tbody id="logRows"></tbody></table>
+    </div>
+
+    <div class="card">
+      <h2>聊天记录备份与恢复</h2>
+      <div id="msgBkSummary" class="store-sum">读取中…</div>
+      <div class="row" style="margin-top:10px;">
+        <label><input id="bkEnabled" type="checkbox" /> 每天自动备份</label>
+        <label>保留 <input id="bkKeep" type="number" min="1" max="200" /> 份</label>
+        <label>备份间隔 <input id="bkInterval" type="number" min="1" max="720" /> 小时</label>
+        <button id="bkSaveCfg" class="btn">保存设置</button>
+        <button id="bkNow" class="btn warn">立即备份</button>
+      </div>
+      <div id="bkErr" class="err"></div>
+      <div class="store-note">备份保存在服务端的 data\msg-backups 目录，每份是完整聊天记录的 JSON 文件。自动备份只在有聊天记录时生成；换机部署、导入恢复、手动恢复前也会自动留底。恢复会先自动备份当前数据，再用所选备份整体替换聊天记录（账号、文件不动）。</div>
+      <div class="store-h3">备份列表</div>
+      <table><thead><tr><th>备份时间</th><th>消息条数</th><th>大小</th><th>来源</th><th>操作</th></tr></thead><tbody id="bkRows"></tbody></table>
+
+      <div class="store-h3" style="margin-top:18px;color:#c0392b;">清理聊天记录</div>
+      <div class="row" style="margin-top:8px;">
+        <label>清理范围
+          <select id="clrScope">
+            <option value="all">全部聊天记录（公共频道 + 私聊 + 群聊）</option>
+            <option value="public">仅公共频道</option>
+            <option value="private">仅私聊</option>
+            <option value="group">仅群聊</option>
+          </select>
+        </label>
+        <button id="clrBtn" class="btn danger">清理所选范围</button>
+      </div>
+      <div id="clrErr" class="err"></div>
+      <div class="store-note" style="border-color:#e6c0bb;background:#fff7f6;color:#a04035;">清理会影响<b>所有成员</b>——大家本机看到的对应聊天记录会一并消失。清理前系统会<b>强制自动留底</b>一份完整快照（可在上方备份列表恢复）；留底失败则不会清理。账号、部门、文件均不受影响。此操作不可直接撤销，只能从备份恢复。</div>
+    </div>
+
+    <div class="card">
+      <h2>公共频道发言权限</h2>
+      <div class="store-sum" id="pubSummary">读取中…</div>
+      <div class="row" style="margin-top:10px;">
+        <label><input type="checkbox" id="pubMute" /> 开启全员禁言（开启后仅下方勾选的人员可在公共频道发言）</label>
+      </div>
+      <div class="wl-tools">
+        <button class="btn sm" id="pubSelAll">全选</button>
+        <button class="btn sm" id="pubSelNone">全不选</button>
+        <span class="store-note" style="margin:0;">管理员始终可发言，无需勾选</span>
+      </div>
+      <div class="wl-grid" id="pubWhitelist"></div>
+      <div class="row">
+        <button class="btn" id="pubSave">保存设置</button>
+      </div>
+      <div id="pubErr" class="err"></div>
+      <div class="store-note">仅影响公共频道，私聊和群聊不受影响。保存后对所有在线成员立即生效；被禁言的成员在公共频道的发送框会置灰并提示。管理员账号（含 admin）任何情况下都可发言。</div>
+    </div>
+
+  </div>
+  <script src="admin.js?v=1.9.34"></script>
+</body>
+</html>

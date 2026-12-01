@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>畅联 · 服务端未连接</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, "Microsoft YaHei", "PingFang SC", sans-serif;
+      background: #1b2a4a; color: #fff;
+      display: flex; align-items: center; justify-content: center; height: 100vh;
+      padding-top: 32px; /* 给注入的自绘标题栏留位置 */
+    }
+    .card {
+      background: #fff; color: #222; border-radius: 14px; padding: 34px 32px 28px;
+      width: 400px; box-shadow: 0 20px 60px rgba(0,0,0,.35); text-align: center;
+    }
+    .logo { font-size: 22px; font-weight: 700; color: #1b2a4a; }
+    .sub { font-size: 12px; color: #999; margin-top: 2px; margin-bottom: 18px; }
+    .badge {
+      width: 56px; height: 56px; margin: 0 auto 14px; border-radius: 50%;
+      background: #fff2f0; color: #e74c3c; font-size: 30px; line-height: 56px;
+    }
+    .title { font-size: 19px; font-weight: 700; color: #222; margin-bottom: 8px; }
+    .desc { font-size: 13px; color: #666; line-height: 1.7; margin-bottom: 16px; }
+    .addr {
+      background: #f4f6fa; border: 1px solid #e4e9f0; border-radius: 8px;
+      padding: 10px 12px; font-size: 13px; color: #34495e; word-break: break-all;
+      margin-bottom: 6px;
+    }
+    .addr-label { font-size: 12px; color: #999; margin-bottom: 14px; }
+    .auto {
+      font-size: 12px; color: #2e86de; min-height: 18px; margin-bottom: 12px;
+    }
+    button {
+      width: 100%; padding: 11px; border: 0; border-radius: 8px;
+      font-size: 15px; cursor: pointer; margin-top: 8px;
+    }
+    .primary { background: #2e86de; color: #fff; }
+    .primary:hover { background: #2574c0; }
+    .secondary { background: #eef1f5; color: #34495e; }
+    .secondary:hover { background: #e2e7ee; }
+    .tip { font-size: 12px; color: #999; margin-top: 16px; line-height: 1.7; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">畅联</div>
+    <div class="sub">CHANGLIAN</div>
+    <div class="badge">!</div>
+    <div class="title">连不上公司服务端</div>
+    <div class="desc">
+      服务端电脑可能还没开机、服务没启动，或当前网络不通。<br>
+      请联系管理员确认服务端已运行后再试。
+    </div>
+    <div class="addr" id="addr">—</div>
+    <div class="addr-label">当前连接的服务端地址</div>
+    <div class="auto" id="auto"></div>
+    <button class="primary" id="retry">重新连接</button>
+    <button class="secondary" id="change">更改服务器地址</button>
+    <div class="tip">服务端恢复后会自动连上，不用一直点。<br>换过服务器或填错地址时，用「更改服务器地址」。</div>
+  </div>
+
+  <script>
+    function $(id) { return document.getElementById(id); }
+    var server = '';
+    try {
+      var q = new URLSearchParams(location.search);
+      server = q.get('server') || '';
+    } catch (e) {}
+    if (!server && window.api && window.api.getServer) {
+      window.api.getServer().then(function (s) { if (s) $('addr').textContent = s; }).catch(function () {});
+    }
+    if (server) $('addr').textContent = server;
+
+    var busy = false;
+    function retry() {
+      if (busy) return;
+      busy = true;
+      $('auto').textContent = '正在连接…';
+      try { window.api.retryServer(); } catch (e) { busy = false; $('auto').textContent = '重试失败，请稍后再试'; }
+    }
+    $('retry').onclick = retry;
+    $('change').onclick = function () {
+      try { window.api.showBootstrap(); } catch (e) {}
+    };
+
+    // 每 5 秒探测一次服务端，恢复后自动回主界面
+    var n = 5;
+    setInterval(function () {
+      if (busy || !window.api || !window.api.probeServer) return;
+      n--;
+      if (n > 0) { $('auto').textContent = '服务端恢复后会自动连接（' + n + ' 秒后重试）'; return; }
+      n = 5;
+      window.api.probeServer().then(function (ok) { if (ok) retry(); }).catch(function () {});
+    }, 1000);
+  </script>
+</body>
+</html>

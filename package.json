@@ -1,0 +1,57 @@
+{
+  "name": "changlian-chat",
+  "version": "1.11.6",
+  "description": "畅联 · 自托管团队沟通工具（服务端 + Windows 桌面客户端）",
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cgwyf/changlian-chat.git"
+  },
+  "keywords": ["chat", "self-hosted", "team-communication", "electron", "im"],
+  "main": "main.js",
+  "scripts": {
+    "start": "node server.js",
+    "pack": "electron-builder --win --x64",
+    "dist": "electron-builder --win --x64",
+    "publish-client": "node tools/publish-client-update.js"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8",
+    "express": "^4.21.2",
+    "ws": "^8.18.0",
+    "multer": "^1.4.5-lts.1"
+  },
+  "build": {
+    "appId": "com.changlian.chat",
+    "productName": "畅联",
+    "files": [
+      "main.js",
+      "preload.js",
+      "bootstrap.html",
+      "offline.html",
+      "public/help.html",
+      "screenshot.html",
+      "media-viewer.html",
+      "space-viewer.html",
+      "settings-viewer.html",
+      "search-viewer.html",
+      "group-viewer.html",
+      "group-add-viewer.html",
+      "private-viewer.html",
+      "assets/**",
+      "package.json"
+    ],
+    "icon": "assets/icon.ico",
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
+}

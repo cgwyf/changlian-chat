@@ -1,0 +1,46 @@
+# ===== 运行时数据（含隐私，绝不入库） =====
+data/
+!data/.gitkeep
+!data/*.example.json
+uploads/
+logs/
+msg-backups/
+updates/
+*.log
+*.bak
+*.bak-*
+
+# ===== 构建产物 =====
+dist/
+win-unpacked/
+*.blockmap
+*.exe
+*.msi
+*.dmg
+*.AppImage
+build/
+
+# ===== 依赖 =====
+node_modules/
+node_modules
+
+# ===== 本地配置与密钥 =====
+.env
+.env.*
+config.local.json
+*.pem
+*.key
+
+# ===== 编辑器 / 系统 =====
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ===== 内部资料（不得公开） =====
+.workbuddy/
+_restore/
+*.md.bak
+花生壳*/
+*外网访问配置*

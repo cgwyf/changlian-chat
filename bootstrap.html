@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>畅联 · 设置服务器</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, "Microsoft YaHei", "PingFang SC", sans-serif;
+      background: #1b2a4a; color: #fff;
+      display: flex; align-items: center; justify-content: center; height: 100vh;
+    }
+    .card {
+      background: #fff; color: #222; border-radius: 14px; padding: 32px;
+      width: 360px; box-shadow: 0 20px 60px rgba(0,0,0,.35); text-align: center;
+    }
+    .logo { font-size: 22px; font-weight: 700; color: #1b2a4a; margin-bottom: 4px; }
+    .sub { font-size: 13px; color: #888; margin-bottom: 20px; }
+    input {
+      width: 100%; padding: 11px 12px; border: 1px solid #d8dee8; border-radius: 8px;
+      font-size: 14px; margin-bottom: 12px; outline: none;
+    }
+    input:focus { border-color: #2e86de; }
+    button {
+      width: 100%; padding: 11px; border: 0; border-radius: 8px;
+      background: #2e86de; color: #fff; font-size: 15px; cursor: pointer;
+    }
+    button:hover { background: #2574c0; }
+    .tip { font-size: 12px; color: #999; margin-top: 14px; line-height: 1.6; }
+    .err { color: #e74c3c; font-size: 12px; min-height: 16px; margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">畅联</div>
+    <div class="sub">请输入公司服务端地址</div>
+    <input id="url" placeholder="192.168.1.100" autocomplete="off" />
+    <div id="err" class="err"></div>
+    <button id="go">进入</button>
+    <div class="tip">只需填写服务端电脑的 IP 地址，其他自动补齐。<br>例：192.168.1.100（地址由管理员提供）</div>
+  </div>
+  <script>
+    function $(id) { return document.getElementById(id); }
+    function norm(v) {
+      let s = String(v == null ? '' : v).trim().replace(/\/+$/, '');
+      if (!s) return '';
+      if (!/^https?:\/\//i.test(s)) s = 'http://' + s;
+      // 没写端口时自动补 4000，员工只需填 IP
+      if (!/:\d+/.test(s.replace(/^https?:\/\//, ''))) s = s.replace(/^(https?:\/\/)([^/]+)(.*)$/, '$1$2:4000$3');
+      return s;
+    }
+    (async function () {
+      try { const s = await window.api.getServer(); if (s) $('url').value = s; } catch (e) {}
+      $('url').focus();
+    })();
+    $('go').onclick = async function () {
+      const v = norm($('url').value);
+      if (!v) { $('err').textContent = '请输入服务器地址'; return; }
+      $('err').textContent = '';
+      try { await window.api.saveServer(v); } catch (e) { $('err').textContent = '保存失败：' + e.message; }
+    };
+    $('url').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('go').click(); });
+  </script>
+</body>
+</html>

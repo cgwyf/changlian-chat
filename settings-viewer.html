@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>设置</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f7f9fc; font-family: "Microsoft YaHei", "Segoe UI", sans-serif; color: #1b2a4a; }
+  #wrap { position: absolute; top: 0; left: 0; right: 0; bottom: 0; overflow-y: auto; padding: 14px 14px 18px; }
+  .settings-group-title { padding: 6px 4px 5px; font-size: 12px; color: #9aa5b5; }
+  .settings-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 12px; border: none; border-radius: 8px; background: #fff; border: 1px solid #e8edf4; font-size: 14px; color: #1b2a4a; text-align: left; cursor: pointer; font-family: inherit; margin-bottom: 6px; }
+  .settings-row:hover { background: #eaf2fc; }
+  .settings-row.static { cursor: default; }
+  .settings-row.static:hover { background: #fff; }
+  .settings-row-icon { width: 22px; text-align: center; font-size: 15px; flex-shrink: 0; }
+  .settings-row-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .settings-row-content { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .settings-row-sub { font-size: 11px; color: #8a96a6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: ltr; }
+  .settings-row-arrow { color: #aab6c8; font-size: 20px; line-height: 1; flex-shrink: 0; }
+  .settings-ver { text-align: center; font-size: 11px; color: #a0abbb; padding-top: 10px; border-top: 1px solid #eef1f5; margin-top: 6px; }
+  .settings-toggle { width: 38px; height: 22px; border-radius: 11px; background: #c9d2df; position: relative; flex-shrink: 0; transition: background .18s; }
+  .settings-toggle::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform .18s; }
+  .settings-toggle.on { background: #2e86de; }
+  .settings-toggle.on::after { transform: translateX(16px); }
+  .settings-hint { font-size: 12px; color: #8a96a6; padding: 0 6px 4px; line-height: 1.5; margin-top: -2px; margin-bottom: 6px; }
+  .hidden { display: none !important; }
+  /* 弹窗 */
+  .mask { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: center; justify-content: center; z-index: 20; }
+  .card { background: #fff; width: 340px; max-width: 92vw; border-radius: 12px; padding: 18px 20px; box-shadow: 0 16px 48px rgba(0,0,0,.25); }
+  .card h3 { margin: 0 0 14px; font-size: 16px; }
+  .card input { width: 100%; height: 38px; border: 1px solid #d7dde6; border-radius: 7px; padding: 0 10px; font-size: 13px; margin-bottom: 9px; font-family: inherit; }
+  .card .err { color: #d9534f; font-size: 12px; min-height: 16px; margin-bottom: 4px; }
+  .card .btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
+  .card .btns button { border: 1px solid #d7dde6; background: #fff; color: #5b6879; border-radius: 7px; padding: 7px 16px; font-size: 13px; cursor: pointer; }
+  .card .btns button.primary { background: #2e86de; color: #fff; border-color: #2e86de; }
+  .card .btns button:disabled { opacity: .6; cursor: default; }
+  #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: rgba(30,45,70,.92); color: #fff; font-size: 13px; padding: 8px 16px; border-radius: 8px; z-index: 30; white-space: nowrap; }
+</style>
+</head>
+<body>
+  <div id="wrap">
+    <div class="settings-group-title">账号与安全</div>
+    <button id="autoLoginRow" class="settings-row">
+      <span class="settings-row-icon">🔑</span><span class="settings-row-label">自动登录（记住本机账号）</span><span class="settings-toggle" id="autoLoginToggle"></span>
+    </button>
+    <div class="settings-hint" id="autoLoginHint"></div>
+    <button id="autoLaunchRow" class="settings-row hidden">
+      <span class="settings-row-icon">🚀</span><span class="settings-row-label">开机自动启动畅联</span><span class="settings-toggle" id="autoLaunchToggle"></span>
+    </button>
+    <div class="settings-hint hidden" id="autoLaunchHint"></div>
+    <button id="changePwdRow" class="settings-row">
+      <span class="settings-row-icon">🔒</span><span class="settings-row-label">修改密码</span><span class="settings-row-arrow">›</span>
+    </button>
+    <button id="switchAccountRow" class="settings-row">
+      <span class="settings-row-icon">🔀</span><span class="settings-row-label">更换账号</span><span class="settings-row-arrow">›</span>
+    </button>
+    <button id="logoutRow" class="settings-row">
+      <span class="settings-row-icon">🚪</span><span class="settings-row-label">退出登录</span><span class="settings-row-arrow">›</span>
+    </button>
+
+    <div class="settings-group-title">服务器</div>
+    <div class="settings-row static">
+      <span class="settings-row-icon">🌐</span><span class="settings-row-label" id="serverAddr">—</span>
+    </div>
+    <button id="changeServerRow" class="settings-row">
+      <span class="settings-row-icon">🔄</span><span class="settings-row-label">更换服务器地址</span><span class="settings-row-arrow">›</span>
+    </button>
+
+    <div class="settings-group-title">文件存储</div>
+    <button id="storageRow" class="settings-row">
+      <span class="settings-row-icon">📁</span>
+      <span class="settings-row-content"><span class="settings-row-label">默认保存位置</span><span class="settings-row-sub" id="storagePath">—</span></span>
+      <span class="settings-row-arrow">›</span>
+    </button>
+    <button id="openDirRow" class="settings-row">
+      <span class="settings-row-icon">🗂️</span><span class="settings-row-label">打开存储位置</span><span class="settings-row-arrow">›</span>
+    </button>
+    <button id="spaceRow" class="settings-row">
+      <span class="settings-row-icon">📊</span><span class="settings-row-label">空间管理</span><span class="settings-row-arrow">›</span>
+    </button>
+
+    <div class="settings-group-title">聊天记录备份</div>
+    <div class="settings-hint" style="margin:0 4px 6px;">把聊天记录存一份到本机，误删或换电脑后可再导回来。服务端也会每天自动备份，可在管理后台恢复。</div>
+    <button id="chatBackupExportRow" class="settings-row">
+      <span class="settings-row-icon">💾</span><span class="settings-row-label">备份聊天记录到本机</span><span class="settings-row-arrow">›</span>
+    </button>
+    <button id="chatBackupImportRow" class="settings-row">
+      <span class="settings-row-icon">📥</span><span class="settings-row-label">从备份文件恢复</span><span class="settings-row-arrow">›</span>
+    </button>
+
+    <div class="settings-group-title">消息提醒</div>
+    <button id="notifyRow" class="settings-row">
+      <span class="settings-row-icon">🔔</span><span class="settings-row-label">消息提醒（铃声＋托盘闪烁）</span><span class="settings-toggle" id="notifyToggle"></span>
+    </button>
+    <button id="soundRow" class="settings-row">
+      <span class="settings-row-icon">🎵</span><span class="settings-row-label">提示音</span><span class="settings-toggle" id="soundToggle"></span>
+    </button>
+    <button id="testNotifyRow" class="settings-row">
+      <span class="settings-row-icon">🔊</span><span class="settings-row-label">测试通知效果</span><span class="settings-row-arrow">›</span>
+    </button>
+    <div class="settings-hint" id="notifyHint"></div>
+
+    <div class="settings-group-title">其他</div>
+    <button id="adminRow" class="settings-row hidden">
+      <span class="settings-row-icon">⚙️</span><span class="settings-row-label">管理后台</span><span class="settings-row-arrow">›</span>
+    </button>
+    <button id="helpRow" class="settings-row">
+      <span class="settings-row-icon">❓</span><span class="settings-row-label">使用说明</span><span class="settings-row-arrow">›</span>
+    </button>
+    <div class="settings-ver" id="verLine"></div>
+  </div>
+
+  <!-- 自动登录：输入账号密码 -->
+  <div id="autoLoginMask" class="mask hidden">
+    <div class="card">
+      <h3>开启自动登录</h3>
+      <input id="autoUser" type="text" placeholder="账号" autocomplete="off" />
+      <input id="autoPass" type="password" placeholder="密码" autocomplete="off" />
+      <div class="err" id="autoErr"></div>
+      <div class="btns"><button id="autoCancel">取消</button><button id="autoOk" class="primary">开启</button></div>
+    </div>
+  </div>
+
+  <!-- 退出登录 / 更换账号：通用确认 -->
+  <div id="confirmMask" class="mask hidden">
+    <div class="card">
+      <h3 id="confirmTitle">确认操作</h3>
+      <div class="err" id="confirmMsg" style="color:#5b6879;font-size:13px;line-height:1.6;min-height:40px;"></div>
+      <div class="btns"><button id="confirmCancel">取消</button><button id="confirmOk" class="primary">确定</button></div>
+    </div>
+  </div>
+
+  <!-- 从备份恢复：独立确认（避免与退出登录共用确定按钮） -->
+  <div id="backupConfirmMask" class="mask hidden">
+    <div class="card">
+      <h3>从备份恢复聊天记录</h3>
+      <div class="err" id="backupConfirmMsg" style="color:#5b6879;font-size:13px;line-height:1.6;min-height:60px;white-space:pre-wrap;"></div>
+      <div class="btns"><button id="backupConfirmCancel">取消</button><button id="backupConfirmOk" class="primary">确认恢复</button></div>
+    </div>
+  </div>
+
+  <!-- 修改密码 -->
+  <div id="pwdMask" class="mask hidden">
+    <div class="card">
+      <h3>修改密码</h3>
+      <input id="oldPwd" type="password" placeholder="原密码" autocomplete="off" />
+      <input id="newPwd" type="password" placeholder="新密码（至少 6 位）" autocomplete="off" />
+      <input id="newPwd2" type="password" placeholder="确认新密码" autocomplete="off" />
+      <div class="err" id="pwdErr"></div>
+      <div class="btns"><button id="pwdCancel">取消</button><button id="pwdOk" class="primary">确定修改</button></div>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden"></div>
+
+<script>
+(function () {
+  var api = window.api || {};
+  function $(id) { return document.getElementById(id); }
+  var AUTO_KEY = 'chat_auto_login';
+  var BASE = localStorage.getItem('chat_server') || '';
+  var token = localStorage.getItem('chat_token') || '';
+  var me = null;
+  try { me = JSON.parse(localStorage.getItem('chat_me') || 'null'); } catch (e) {}
+  var toastTimer = null;
+  function toast(t) {
+    var el = $('toast'); el.textContent = t; el.classList.remove('hidden');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.add('hidden'); }, 1800);
+  }
+  function act(name, payload) { if (api.emitSettingsAction) api.emitSettingsAction(name, payload); }
+  // 设置窗口是 file:// 独立窗口，localStorage 与主窗口隔离，token 常读不到。
+  // 优先向主进程取主窗口的权威登录态，本地缓存作兜底。
+  function sessionReady() {
+    if (!api.getSession) return Promise.resolve(false);
+    return Promise.resolve(api.getSession()).then(function (s) {
+      if (s && s.token) { token = s.token; return true; }
+      return false;
+    }).catch(function () { return false; });
+  }
+  function request(path, opts) {
+    opts = opts || {};
+    return sessionReady().then(function () {
+      opts.headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+      if (token) opts.headers['Authorization'] = 'Bearer ' + token;
+      return fetch(BASE + path, opts).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); });
+    });
+  }
+
+  // ---- 服务器地址显示 / 管理后台入口（不再显示当前账号卡片） ----
+  (function () {
+    $('serverAddr').textContent = BASE || '—';
+    if (me && me.role === 'admin') $('adminRow').classList.remove('hidden');
+    if (api.getSession) {
+      Promise.resolve(api.getSession()).then(function (s) {
+        if (s && s.me) {
+          try { me = JSON.parse(s.me); } catch (e) {}
+          if (me && me.role === 'admin') $('adminRow').classList.remove('hidden');
+        }
+      }).catch(function () {});
+    }
+  })();
+
+  // ---- 自动登录 ----
+  function autoCred() { try { var v = JSON.parse(localStorage.getItem(AUTO_KEY) || 'null'); return v && v.username && v.password ? v : null; } catch (e) { return null; } }
+  function refreshAutoLogin() {
+    var on = !!autoCred();
+    $('autoLoginToggle').classList.toggle('on', on);
+    $('autoLoginHint').textContent = on
+      ? '已开启：本机启动畅联自动登录（账号密码保存在本机，请勿在公用电脑开启）。'
+      : '开启后本机启动畅联直接进入，无需每次输密码；仅在本机保存账号。';
+  }
+  $('autoLoginRow').onclick = function () {
+    if (autoCred()) {
+      localStorage.removeItem(AUTO_KEY);
+      toast('已关闭自动登录');
+      act('auto-login', false);
+      refreshAutoLogin();
+    } else {
+      if (!me) { toast('请先登录'); return; }
+      $('autoUser').value = me.username || '';
+      $('autoPass').value = '';
+      $('autoErr').textContent = '';
+      $('autoLoginMask').classList.remove('hidden');
+      $('autoPass').focus();
+    }
+  };
+  $('autoCancel').onclick = function () { $('autoLoginMask').classList.add('hidden'); };
+  $('autoLoginMask').addEventListener('mousedown', function (e) { if (e.target === $('autoLoginMask')) $('autoLoginMask').classList.add('hidden'); });
+  $('autoLoginMask').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('autoOk').click(); });
+  $('autoOk').onclick = function () {
+    var u = $('autoUser').value.trim(), p = $('autoPass').value;
+    if (!u || !p) { $('autoErr').textContent = '请输入账号和密码'; return; }
+    var btn = $('autoOk'); btn.disabled = true; btn.textContent = '验证中…';
+    request('/login', { method: 'POST', body: JSON.stringify({ username: u, password: p }) }).then(function (res) {
+      btn.disabled = false; btn.textContent = '开启';
+      if (!res.ok) { $('autoErr').textContent = (res.data && res.data.error) || '账号或密码不正确'; return; }
+      localStorage.setItem(AUTO_KEY, JSON.stringify({ username: u, password: p }));
+      $('autoLoginMask').classList.add('hidden');
+      toast('已开启自动登录');
+      act('auto-login', true);
+      refreshAutoLogin();
+    }).catch(function () { btn.disabled = false; btn.textContent = '开启'; $('autoErr').textContent = '连不上服务端，请稍后重试'; });
+  };
+
+  // ---- 开机自启 ----
+  function refreshAutoLaunch() {
+    var row = $('autoLaunchRow'), hint = $('autoLaunchHint');
+    if (!api.getAutoLaunch) { row.classList.add('hidden'); hint.classList.add('hidden'); return; }
+    row.classList.remove('hidden'); hint.classList.remove('hidden');
+    Promise.resolve(api.getAutoLaunch()).then(function (on) {
+      on = !!on;
+      $('autoLaunchToggle').classList.toggle('on', on);
+      hint.textContent = on
+        ? '已开启：Windows 开机自动启动畅联；配合「自动登录」开机即直接进入。'
+        : '开启后 Windows 开机自动运行畅联；建议同时开启自动登录，才能真正免操作。';
+    }).catch(function () {});
+  }
+  $('autoLaunchRow').onclick = function () {
+    if (!api.setAutoLaunch) { toast('当前版本不支持'); return; }
+    var on = $('autoLaunchToggle').classList.contains('on');
+    Promise.resolve(api.setAutoLaunch(!on)).then(function (ok) {
+      if (ok === false) { toast('设置失败，请检查系统权限'); return; }
+      toast(!on ? '已开启开机自动启动' : '已关闭开机自动启动');
+      refreshAutoLaunch();
+    }).catch(function () { toast('设置失败，请检查系统权限'); });
+  };
+
+  // ---- 修改密码 ----
+  $('changePwdRow').onclick = function () {
+    $('oldPwd').value = ''; $('newPwd').value = ''; $('newPwd2').value = ''; $('pwdErr').textContent = '';
+    $('pwdMask').classList.remove('hidden'); $('oldPwd').focus();
+  };
+  $('pwdCancel').onclick = function () { $('pwdMask').classList.add('hidden'); };
+  $('pwdMask').addEventListener('mousedown', function (e) { if (e.target === $('pwdMask')) $('pwdMask').classList.add('hidden'); });
+  $('pwdOk').onclick = function () {
+    var o = $('oldPwd').value, n = $('newPwd').value, n2 = $('newPwd2').value, err = $('pwdErr');
+    if (!o || !n || !n2) { err.textContent = '请填写完整'; return; }
+    if (n.length < 6) { err.textContent = '新密码至少 6 位'; return; }
+    if (n !== n2) { err.textContent = '两次新密码不一致'; return; }
+    err.textContent = '提交中…';
+    request('/api/me/password', { method: 'PUT', body: JSON.stringify({ oldPassword: o, newPassword: n }) }).then(function (res) {
+      if (res.ok) { $('pwdMask').classList.add('hidden'); toast('密码修改成功，下次登录请使用新密码'); }
+      else err.textContent = (res.data && res.data.error) || '修改失败';
+    }).catch(function () { err.textContent = '网络错误，请重试'; });
+  };
+
+  // ---- 服务器 ----
+  // 左下角版本行显示的地址必须跟随主进程权威地址（server.json），
+  // 不能只读本地缓存 chat_server（换服务器后会残留旧地址）
+  function refreshVerLine() {
+    $('verLine').textContent = '畅联 · 客户端 v' + (api.clientVersion || '') + (BASE ? ' · ' + BASE : '');
+  }
+  if (api.getServer) {
+    Promise.resolve(api.getServer()).then(function (s) {
+      if (s) {
+        BASE = s;
+        $('serverAddr').textContent = s;
+        try { localStorage.setItem('chat_server', s); } catch (e) {}
+        refreshVerLine();
+      }
+    }).catch(function () {});
+  }
+  $('changeServerRow').onclick = function () { act('change-server'); window.close(); };
+
+  // ---- 文件存储 ----
+  function refreshStorage() {
+    if (!api.getDownloadDir) { $('storageRow').classList.add('hidden'); $('openDirRow').classList.add('hidden'); $('spaceRow').classList.add('hidden'); return; }
+    Promise.resolve(api.getDownloadDir()).then(function (d) { $('storagePath').textContent = d || '系统「下载」文件夹'; }).catch(function () {});
+  }
+  $('storageRow').onclick = function () {
+    if (!api.pickAndSetDownloadDir) { toast('当前版本不支持'); return; }
+    Promise.resolve(api.pickAndSetDownloadDir()).then(function (d) { if (d) { $('storagePath').textContent = d; toast('默认保存位置已改为：' + d); } });
+  };
+  $('openDirRow').onclick = function () {
+    if (!api.openDownloadDir) { toast('当前版本不支持'); return; }
+    Promise.resolve(api.openDownloadDir()).then(function (err) { if (err) toast('打开失败：' + err); });
+  };
+  $('spaceRow').onclick = function () {
+    if (api.openSpaceWindow) Promise.resolve(api.openSpaceWindow()).then(function (ok) { if (!ok) toast('打开失败，请升级客户端'); });
+    else toast('当前版本不支持');
+  };
+
+  // ---- 聊天记录备份：导出到本机 / 从备份恢复 ----
+  // 导出：从服务端拉本人可见的全部消息 → 主进程「另存为」写到本地文件
+  $('chatBackupExportRow').onclick = function () {
+    if (!api.chatBackupSave) { toast('当前客户端版本不支持，请升级到最新版'); return; }
+    toast('正在从服务端读取聊天记录…');
+    request('/api/messages/export').then(function (res) {
+      if (!res.ok || !res.data || !res.data.ok) { toast('读取失败：' + ((res.data && res.data.error) || '请检查服务端')); return; }
+      var d = res.data;
+      if (!d.count) { toast('当前还没有可备份的聊天记录'); return; }
+      var content = JSON.stringify(d, null, 2);
+      var stamp = new Date();
+      function p2(n) { return (n < 10 ? '0' : '') + n; }
+      var defName = '畅联聊天记录备份_' + stamp.getFullYear() + p2(stamp.getMonth() + 1) + p2(stamp.getDate()) + '_' + p2(stamp.getHours()) + p2(stamp.getMinutes()) + '.json';
+      return Promise.resolve(api.chatBackupSave({ content: content, defaultName: defName })).then(function (r) {
+        if (!r) return;
+        if (r.canceled) return;
+        if (!r.ok) { toast('保存失败：' + (r.error || '未知错误')); return; }
+        toast('已备份 ' + d.count + ' 条聊天记录到本机');
+      });
+    }).catch(function () { toast('连不上服务端，请检查网络'); });
+  };
+
+  // 导入：选本地备份文件 → 解析 → POST 到服务端合并（按 id 去重，不会覆盖、不会看到别人私聊）
+  $('chatBackupImportRow').onclick = function () {
+    if (!api.chatBackupOpen) { toast('当前客户端版本不支持，请升级到最新版'); return; }
+    Promise.resolve(api.chatBackupOpen()).then(function (r) {
+      if (!r) return;
+      if (r.canceled) return;
+      if (!r.ok) { toast('读取文件失败：' + (r.error || '未知错误')); return; }
+      var d;
+      try { d = JSON.parse(r.content); } catch (e) { toast('这不是有效的备份文件（JSON 解析失败）'); return; }
+      if (!d || !Array.isArray(d.messages)) { toast('备份文件格式不对：缺少消息列表'); return; }
+      $('backupConfirmMsg').textContent = '将把备份文件里的 ' + d.messages.length + ' 条聊天记录合并回服务端。\n\n已有的记录不会被覆盖（按消息编号自动去重），只补回服务端缺失的部分。恢复前服务端会自动留一份底。';
+      pendingBackup = { messages: d.messages };
+      $('backupConfirmMask').classList.remove('hidden');
+    }).catch(function () { toast('打开文件失败'); });
+  };
+  var pendingBackup = null;
+  $('backupConfirmCancel').onclick = function () { pendingBackup = null; $('backupConfirmMask').classList.add('hidden'); };
+  $('backupConfirmMask').addEventListener('mousedown', function (e) { if (e.target === $('backupConfirmMask')) { pendingBackup = null; $('backupConfirmMask').classList.add('hidden'); } });
+  $('backupConfirmOk').onclick = function () {
+    if (!pendingBackup) return;
+    var payload = pendingBackup; pendingBackup = null;
+    $('backupConfirmMask').classList.add('hidden');
+    toast('正在恢复聊天记录…');
+    request('/api/messages/import', { method: 'POST', body: JSON.stringify({ messages: payload.messages }) }).then(function (res) {
+      if (!res.ok || !res.data || !res.data.ok) { toast('恢复失败：' + ((res.data && res.data.error) || '请检查服务端')); return; }
+      toast('恢复完成：新增 ' + res.data.added + ' 条，服务端现有 ' + res.data.total + ' 条');
+      // 通知主窗口：清除本地清空水位线并重新拉历史，否则恢复回来的旧消息会被水位线挡住
+      act('messages-restored', { added: res.data.added });
+    }).catch(function () { toast('恢复失败，连不上服务端'); });
+  };
+
+  // ---- 消息提醒 ----
+  function loadSwitch(key, el) {
+    try { var v = localStorage.getItem(key); el.classList.toggle('on', v === null ? true : v !== '0'); } catch (e) { el.classList.add('on'); }
+  }
+  loadSwitch('chat_notify_enabled', $('notifyToggle'));
+  loadSwitch('chat_sound_enabled', $('soundToggle'));
+  $('notifyHint').textContent = '来新消息时不弹窗、不显示内容：只响铃，托盘图标闪烁并显示未读条数。点托盘图标打开窗口、进入会话后才看到消息。';
+  $('notifyRow').onclick = function () {
+    var on = !$('notifyToggle').classList.contains('on');
+    $('notifyToggle').classList.toggle('on', on);
+    try { localStorage.setItem('chat_notify_enabled', on ? '1' : '0'); } catch (e) {}
+    act('notify', on);
+  };
+  $('soundRow').onclick = function () {
+    var on = !$('soundToggle').classList.contains('on');
+    $('soundToggle').classList.toggle('on', on);
+    try { localStorage.setItem('chat_sound_enabled', on ? '1' : '0'); } catch (e) {}
+    act('sound', on);
+  };
+  $('testNotifyRow').onclick = function () { act('test-notify'); };
+
+  // ---- 退出登录 / 更换账号 ----
+  var pendingLogout = '';
+  function askLogout(action) {
+    pendingLogout = action;
+    var isSwitch = action === 'switch-account';
+    $('confirmTitle').textContent = isSwitch ? '更换账号' : '退出登录';
+    $('confirmMsg').textContent = isSwitch
+      ? '确定要更换账号吗？当前登录将被清除，回到登录页用其他账号登录。'
+      : '确定要退出登录吗？退出后需要重新输入账号密码登录。';
+    $('confirmMask').classList.remove('hidden');
+  }
+  $('switchAccountRow').onclick = function () { askLogout('switch-account'); };
+  $('logoutRow').onclick = function () { askLogout('logout'); };
+  $('confirmCancel').onclick = function () { $('confirmMask').classList.add('hidden'); pendingLogout = ''; };
+  $('confirmMask').addEventListener('mousedown', function (e) { if (e.target === $('confirmMask')) { $('confirmMask').classList.add('hidden'); pendingLogout = ''; } });
+  $('confirmOk').onclick = function () {
+    var action = pendingLogout || 'logout';
+    $('confirmMask').classList.add('hidden');
+    pendingLogout = '';
+    window.close();
+    act(action);
+  };
+
+  // ---- 其他 ----
+  $('adminRow').onclick = function () { act('admin'); window.close(); };
+  $('helpRow').onclick = function () {
+    if (api.openHelp) { api.openHelp(); return; }
+    alert('畅联使用说明\n\n· 会话：公共频道与一对一私聊\n· 群聊：点「＋」建群；点标题右侧「⋯」进群聊详情\n· 发文件：点输入框左下角回形针，或直接把文件拖进窗口\n· 截图：点输入框左下角剪刀，框选后发送\n· 消息右键：复制、引用、撤回（自己发的）\n· 改密码：设置 → 修改密码\n· 服务器地址：设置 → 更换服务器地址');
+  };
+
+  // ---- 版本 ----（refreshVerLine 定义见上方，getServer 返回后会用权威地址再刷一次）
+  refreshVerLine();
+
+  refreshAutoLogin();
+  refreshAutoLaunch();
+  refreshStorage();
+})();
+</script>
+</body>
+</html>

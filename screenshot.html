@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>截图</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #111; cursor: crosshair; user-select: none; }
+  #cv { display: block; width: 100%; height: 100%; }
+  #bar {
+    position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 10;
+    display: flex; align-items: center; gap: 14px; padding: 9px 14px;
+    background: rgba(27,42,74,.94); border: 1px solid rgba(255,255,255,.16);
+    border-radius: 10px; color: #e8eef7; font-size: 13px; box-shadow: 0 8px 28px rgba(0,0,0,.35);
+    cursor: default; white-space: nowrap;
+  }
+  #bar .tip { color: #b9c6d8; }
+  #bar label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+  #bar input[type=checkbox] { width: 15px; height: 15px; accent-color: #2e86de; cursor: pointer; }
+  #bar button { border: none; border-radius: 6px; padding: 6px 16px; font-size: 13px; cursor: pointer; }
+  #cancel { background: rgba(255,255,255,.12); color: #e8eef7; }
+  #cancel:hover { background: rgba(255,255,255,.2); }
+  #ok { background: #2e86de; color: #fff; font-weight: 600; }
+  #ok:hover { background: #2574c0; }
+  #ok.disabled { background: #4a5a72; color: #9aa8bb; cursor: default; }
+  #sizeTip {
+    position: fixed; z-index: 10; padding: 2px 7px; border-radius: 5px;
+    background: rgba(27,42,74,.9); color: #fff; font-size: 12px; pointer-events: none; display: none;
+  }
+</style>
+</head>
+<body>
+  <canvas id="cv"></canvas>
+  <div id="bar">
+    <span class="tip">按住鼠标框选区域，Esc 取消</span>
+    <label><input type="checkbox" id="hideChk" checked /> 截图时隐藏本窗口</label>
+    <button id="cancel">取消</button>
+    <button id="ok" class="disabled">确定</button>
+  </div>
+  <div id="sizeTip"></div>
+  <script>
+    const { ipcRenderer } = require('electron');
+    const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+    const okBtn = document.getElementById('ok'), sizeTip = document.getElementById('sizeTip');
+    const hideChk = document.getElementById('hideChk');
+    let img = null, sel = null, dragging = false, sx0 = 0, sy0 = 0;
+
+    function fit() { cv.width = window.innerWidth; cv.height = window.innerHeight; }
+    window.addEventListener('resize', () => { fit(); draw(); });
+    fit();
+
+    function draw() {
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      if (!img) return;
+      ctx.drawImage(img, 0, 0, cv.width, cv.height);
+      ctx.fillStyle = 'rgba(0,0,0,.38)';
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      if (sel && sel.w > 2 && sel.h > 2) {
+        const rx = img.width / cv.width, ry = img.height / cv.height;
+        ctx.drawImage(img, sel.x * rx, sel.y * ry, sel.w * rx, sel.h * ry, sel.x, sel.y, sel.w, sel.h);
+        ctx.strokeStyle = '#2e86de'; ctx.lineWidth = 2;
+        ctx.strokeRect(sel.x + 1, sel.y + 1, sel.w - 2, sel.h - 2);
+      }
+    }
+
+    ipcRenderer.on('shot-frame', (e, f) => {
+      hideChk.checked = f.hide !== false;
+      sel = null; okBtn.classList.add('disabled'); sizeTip.style.display = 'none';
+      const im = new Image();
+      im.onload = () => { img = im; fit(); draw(); };
+      im.src = f.dataUrl;
+    });
+    ipcRenderer.on('shot-error', (e, msg) => { alert('截图失败：' + msg); ipcRenderer.send('shot-cancel'); });
+    hideChk.addEventListener('change', () => ipcRenderer.send('shot-toggle-hide', hideChk.checked));
+
+    const pos = (e) => ({ x: e.clientX, y: e.clientY });
+    cv.addEventListener('mousedown', (e) => {
+      if (!img || e.button !== 0) return;
+      const p = pos(e); dragging = true; sx0 = p.x; sy0 = p.y;
+      sel = { x: p.x, y: p.y, w: 0, h: 0 };
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      const p = pos(e);
+      sel = { x: Math.min(sx0, p.x), y: Math.min(sy0, p.y), w: Math.abs(p.x - sx0), h: Math.abs(p.y - sy0) };
+      draw();
+      sizeTip.style.display = 'block';
+      sizeTip.style.left = (sel.x + sel.w + 10) + 'px';
+      sizeTip.style.top = (sel.y + sel.h + 10) + 'px';
+      sizeTip.textContent = Math.round(sel.w * (img.width / cv.width)) + ' × ' + Math.round(sel.h * (img.height / cv.height));
+    });
+    window.addEventListener('mouseup', () => {
+      if (!dragging) return;
+      dragging = false;
+      const ok = sel && sel.w > 3 && sel.h > 3;
+      okBtn.classList.toggle('disabled', !ok);
+    });
+
+    document.getElementById('cancel').onclick = () => ipcRenderer.send('shot-cancel');
+    okBtn.onclick = () => {
+      if (!img || !sel || sel.w <= 3 || sel.h <= 3) return;
+      const rx = img.width / cv.width, ry = img.height / cv.height;
+      const out = document.createElement('canvas');
+      out.width = Math.max(1, Math.round(sel.w * rx));
+      out.height = Math.max(1, Math.round(sel.h * ry));
+      out.getContext('2d').drawImage(img, sel.x * rx, sel.y * ry, sel.w * rx, sel.h * ry, 0, 0, out.width, out.height);
+      ipcRenderer.send('shot-confirm', out.toDataURL('image/png'));
+    };
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') ipcRenderer.send('shot-cancel'); });
+  </script>
+</body>
+</html>

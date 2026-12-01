@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>使用说明</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.65 "Microsoft YaHei", -apple-system, "PingFang SC", sans-serif; color: #1b2a4a; background: #f5f7fa; }
+  .wrap { padding: 18px 22px 12px; }
+  h1 { font-size: 18px; margin: 0 0 2px; letter-spacing: .5px; }
+  .ver { font-size: 12px; color: #8a96a8; margin-bottom: 14px; }
+  .item { background: #fff; border: 1px solid #e5ebf3; border-left: 3px solid #2e6bb5; border-radius: 7px; padding: 9px 13px; margin-bottom: 8px; }
+  .item b { display: inline-block; min-width: 52px; color: #2e6bb5; }
+  .item span { color: #4c5d75; }
+  .tip { font-size: 12px; color: #93a0b3; text-align: center; margin: 10px 0 4px; }
+  .foot { text-align: center; padding: 4px 0 16px; }
+  .foot button { background: #2e6bb5; color: #fff; border: 0; border-radius: 7px; padding: 8px 32px; font-size: 13px; cursor: pointer; }
+  .foot button:hover { background: #245994; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>畅联 · 使用说明</h1>
+  <div class="ver">客户端 v<span id="helpVer">—</span> · 畅联开源社区</div>
+
+  <div class="item"><b>账号</b><span>向管理员索取；初始密码 123456，登录后点左下角齿轮改密码。</span></div>
+  <div class="item"><b>发消息</b><span>回车发送、Shift+回车换行；文件或文件夹拖进输入框后点「发送」。</span></div>
+  <div class="item"><b>文件</b><span>点卡片下载，完成后再点直接打开；默认保留 30 天，右键可指定下载目录。</span></div>
+  <div class="item"><b>托盘</b><span>点窗口右上角 × 只是隐藏到托盘；单击托盘图标显示/隐藏，右键可退出。</span></div>
+  <div class="item"><b>提醒</b><span>来消息时托盘闪烁、显示未读数并响铃，不弹内容；齿轮里可开关。</span></div>
+  <div class="item"><b>常用</b><span>左侧切换会话 / 群聊 / 通讯录；标题右侧「⋯」可查找、置顶、免打扰和进群详情。</span></div>
+  <div class="item"><b>连不上</b><span>确认服务端电脑在运行「启动服务端.bat」，防火墙已放行 4000 端口。</span></div>
+  <div class="item"><b>更新</b><span>界面自动更新；原生能力有新版时顶部会提示，点一下自己下载安装。</span></div>
+
+  <div class="tip">本窗口可拖动边缘调整大小，尺寸会自动记住</div>
+  <div class="foot"><button id="helpOk">知道了</button></div>
+</div>
+<script>
+  try { document.getElementById('helpVer').textContent = new URLSearchParams(location.search).get('v') || '—'; } catch (e) {}
+  document.getElementById('helpOk').onclick = function () {
+    if (window.api && window.api.closeHelp) window.api.closeHelp();
+    else window.close();
+  };
+</script>
+</body>
+</html>
