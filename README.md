@@ -1,6 +1,25 @@
+<div align="center">
+
 # 畅联（Changlian）
 
-一个可自托管的团队沟通工具：服务端 + Windows 桌面客户端 + 网页版。消息、文件、组织架构完全保存在自己的服务器上，不依赖任何第三方 IM 服务。
+**把沟通数据留在自己手里 —— 一套完全自托管的团队沟通工具**
+
+[![版本](https://img.shields.io/badge/版本-v1.11.6-blue)](https://github.com/cgwyf/changlian-chat/releases/latest)
+[![协议](https://img.shields.io/badge/协议-AGPL--3.0-green)](LICENSE)
+[![平台](https://img.shields.io/badge/平台-Windows%20%7C%20Web-lightgrey)](https://github.com/cgwyf/changlian-chat)
+
+[下载安装包](https://github.com/cgwyf/changlian-chat/releases/latest) · [部署教程](#快速开始) · [功能介绍](#功能特性)
+
+</div>
+
+> **30 秒了解**：服务端 + Windows 桌面客户端 + 网页版。消息、文件、通讯录全部存在你自己的服务器上，不经过任何第三方 IM。解压服务端部署包 → 管理员运行一个脚本 → 同事装客户端填 IP，就能用。
+
+## 为什么选畅联
+
+- **数据自己掌握**：聊天记录、文件、组织架构都在自己的服务器，不上传任何云端
+- **解压即用**：服务端部署包自带 Node 运行时，目标电脑不用装环境；一键脚本自动放行防火墙 + 开机自启
+- **功能完整**：私聊 / 群聊 / 公共频道、大文件与文件夹传输（P2P + 断点续传）、组织架构、在线状态、管理后台
+- **更新可控**：客户端只提示手动下载，不静默安装、不自动重启
 
 ## 界面预览
 
@@ -121,6 +140,12 @@ changlian/
 本项目采用 [GNU AGPL-3.0](LICENSE) 协议开源。
 
 这意味着：你可以自由使用、修改、分发本软件；但如果修改后**通过网络对外提供服务**，必须以 AGPL-3.0 公开你的修改后的源码。
+
+## 商用定制
+
+需要私有化部署协助、二次开发或定制功能（组织架构对接、单点登录、与现有系统集成等），欢迎通过 [GitHub Issues](https://github.com/cgwyf/changlian-chat/issues) 留言联系。
+
+开源协议 AGPL-3.0 允许自由使用与修改；商用定制服务为另行提供，不影响本仓库的开源授权。
 
 ## 致谢
 
