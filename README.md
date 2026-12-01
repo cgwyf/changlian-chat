@@ -13,6 +13,7 @@
 </div>
 
 > **30 秒了解**：服务端 + Windows 桌面客户端 + 网页版。消息、文件、通讯录全部存在你自己的服务器上，不经过任何第三方 IM。解压服务端部署包 → 管理员运行一个脚本 → 同事装客户端填 IP，就能用。
+> > **要使用软件，请到 [Releases 下载页](https://github.com/cgwyf/changlian-chat/releases/latest)**&#8203; 下载那两个文件（服务端 zip + 客户端 exe）。上面 Code 按钮里的 "Download ZIP" 只是源码，不能直接运行。
 
 ## 为什么选畅联
 
